@@ -26,9 +26,11 @@ async function observe(store, active, repeat) {
   try {
     const result = await request("discover", active.target);
     if (attempt !== active) return;
-    if (result.state === "ready") {
+    if (result.state === "ready" && (!repeat || result.agent === active.allowAgent)) {
       store.pairPhase = "connecting";
-      await store.pair({...active.target, host_key:result.host_key});
+      const profile = {...active.target, host_key:result.host_key};
+      if (repeat) profile.agent_preference = active.allowAgent;
+      await store.pair(profile);
       if (attempt === active) stopWaiting(store);
     } else if (!repeat) {
       stopWaiting(store);
@@ -47,7 +49,7 @@ async function observe(store, active, repeat) {
 export async function startPairing(store, mode) {
   stopWaiting(store);
   const target={host:store.host.trim(), port:Number(store.port)};
-  const active={target, deadline:Date.now()+15*60*1000};
+  const active={target, allowAgent:store.enableHostAgent, deadline:Date.now()+15*60*1000};
   attempt=active;
   store.pairIssue="";
   if (mode==="detect") return observe(store,active,false);
@@ -62,7 +64,8 @@ export async function startPairing(store, mode) {
         const download="curl -fsS -d "+token+" '"+location.origin+"/api/plugins/device_canvas/companion_setup'";
         if (window.isSecureContext) return download+" | sh";
         // Pin the exact installer on HTTP LAN deployments before passing it to the shell.
-        return download+" | node -e 'const b=require(\"fs\").readFileSync(0); if(require(\"crypto\").createHash(\"sha256\").update(b).digest(\"hex\")!==process.argv[1]) throw Error(\"Setup verification failed\"); process.exit(require(\"child_process\").spawnSync(\"sh\",{input:b,stdio:[\"pipe\",1,2]}).status??1)' "+sha256;
+        return "(t=$(mktemp) && trap 'rm -f \"$t\"' EXIT && "+download+" -o \"$t\" && "+
+          `(if command -v sha256sum >/dev/null; then sha256sum "$t"; else shasum -a 256 "$t"; fi) | awk '{print $1}' | grep -qx ${sha256} && sh "$t")`;
       });
       // Safari needs the clipboard operation to start in the button's user gesture.
       let copied=false;

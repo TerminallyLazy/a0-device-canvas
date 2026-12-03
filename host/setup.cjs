@@ -19,12 +19,31 @@ function inspectPort(config) {
     socket.on('data', chunk => {
       data += chunk.toString('ascii');
       if (!data.includes('\n') && data.length < 256) return;
-      const match = /^SSH-2\.0-DeviceCanvas_1 ([A-Za-z0-9+/]{68})\.([a-f0-9]{64})\r?\n/.exec(data);
-      if (!match) return finish('occupied');
-      const proof = createHmac('sha256', Buffer.from(config.ticket, 'hex')).update('ssh-ed25519 '+match[1]).digest('hex');
-      finish(proof === match[2] ? 'paired' : 'occupied');
+      const match = /^SSH-2\.0-DeviceCanvas_([12]) ([A-Za-z0-9+/]{68})\.([a-f0-9]{64})(?:\.([01]))?\r?\n/.exec(data);
+      if (!match || (match[1] === '2') !== Boolean(match[4])) return finish('occupied');
+      const key = 'ssh-ed25519 '+match[2];
+      const signed = match[4] ? key+' '+match[4] : key;
+      const proof = createHmac('sha256', Buffer.from(config.ticket, 'hex')).update(signed).digest('hex');
+      if (proof !== match[3]) return finish('occupied');
+      finish(match[4] === (config.allowAgent ? '1' : '0') ? 'paired' : 'update');
     });
   });
+}
+
+// Update only a companion created by this installer for the same pinned client and port.
+async function stopManaged(root, configFile, config) {
+  const rows = spawnSync('ps', ['-axww','-o','pid=,command='], {encoding:'utf8'}).stdout || '';
+  const expected = fs.readdirSync(root).filter(name => /^[a-f0-9]{16}$/.test(name))
+    .map(name => ' '+path.join(root,name,'server.mjs')+' --pairing-file '+configFile);
+  const matches = rows.split('\n').map(row=>row.match(/^\s*(\d+)\s+(.+)$/))
+    .filter(row=>row && expected.some(suffix=>row[2].endsWith(suffix)));
+  if (matches.length !== 1) throw Error('Restart the companion on your device computer to apply this change.');
+  process.kill(Number(matches[0][1]),'SIGTERM');
+  for (let n=0; n<40; n++) {
+    if (await inspectPort(config) === 'free') return;
+    await delay(125);
+  }
+  throw Error('The previous companion is still closing. Run setup again in a moment.');
 }
 
 async function install(encoded) {
@@ -53,6 +72,12 @@ async function install(encoded) {
     } finally { fs.rmSync(stage,{recursive:true,force:true}); }
   }
   const configFile = path.join(root,'pairing.json');
+  if (occupied === 'update') {
+    const previous = JSON.parse(fs.readFileSync(configFile,'utf8'));
+    if (previous.clientKey !== config.clientKey || previous.ticket !== config.ticket)
+      throw Error('This companion belongs to another pairing.');
+    await stopManaged(root,configFile,config);
+  }
   const temp = configFile+'.'+process.pid;
   fs.writeFileSync(temp,JSON.stringify(config),{mode:0o600});fs.renameSync(temp,configFile);
   const logPath = path.join(root,'companion.log');

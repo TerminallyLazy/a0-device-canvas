@@ -246,3 +246,8 @@
 .dc-host-buttons { display: flex; gap: .45rem; align-items: center; flex-wrap: wrap; }
 .dc-command { min-width: 0; }
 .dc-command textarea { margin-top: .35rem; overflow-wrap: anywhere; }
+
+.dc-launcher-help { padding: .8rem .25rem 0; color: var(--dc-muted); font-size: .84rem; }
+.dc-launcher-help summary { cursor: pointer; }
+.dc-launcher-help p { margin-top: .4rem; line-height: 1.45; }
+.dc-host-body .dc-launcher-hint { padding-inline-start: .65rem; border-inline-start: 2px solid var(--color-highlight); }

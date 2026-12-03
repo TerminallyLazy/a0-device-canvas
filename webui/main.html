@@ -45,13 +45,14 @@
     <div class="dc-host-card" x-show="!d.manualPair">
       <div class="dc-host-card-head">
         <span class="dc-host-icon"><x-icon name="terminal"></x-icon></span>
-        <div><h3>Connect your computer</h3><p>macOS &amp; Linux · Node.js 22.12+</p></div>
+        <div><h3>Connect your computer</h3><p>macOS &amp; Linux</p></div>
       </div>
       <div class="dc-host-body">
         <p x-show="!d.pairPhase" x-text="d.connector ? ('Set up the companion on '+d.connector.name+'. It runs in the background and pairs automatically.') : 'Paste one command into Terminal on your device computer. It starts the companion in the background and connects it here.'"></p>
+        <p class="dc-launcher-hint" x-show="d.launcherHint && !d.pairPhase" x-text="d.launcherHint" role="status"></p>
         <div class="dc-host-buttons" x-show="!d.pairPhase">
           <button class="dc-primary" type="button" @click="d.startPairing(d.connector?'connector':'terminal')" :disabled="d.busy">
-            <x-icon :name="d.connector?'power':'content_copy'"></x-icon><span x-text="d.connector?'Connect computer':'Copy setup command'"></span>
+            <x-icon :name="d.connector?'power':'content_copy'"></x-icon><span x-text="d.connector?.kind==='launcher'?'Connect with A0 Launcher':d.connector?'Connect computer':'Copy setup command'"></span>
           </button>
           <button class="dc-quiet" type="button" x-show="d.connector" @click="d.startPairing('terminal')">Use Terminal instead</button>
         </div>
@@ -100,6 +101,10 @@
       <div><small>Saved host</small><strong x-text="d.savedHost"></strong></div>
       <button type="button" @click="d.reconnect()" :disabled="d.busy"><x-icon name="sync"></x-icon><span x-text="d.busy?'Connecting…':'Reconnect'"></span></button>
     </div>
+    <details class="dc-launcher-help" x-show="!d.connector && !d.launcherHint && !d.manualPair && !d.pairPhase">
+      <summary>Using A0 Launcher?</summary>
+      <p>Open this instance’s <strong>Host access</strong> in Launcher and enable Edit files and Run commands. The setup button here updates automatically.</p>
+    </details>
     <button class="dc-host-switch dc-quiet" type="button" @click="d.changePairMode()" :disabled="d.busy">
       <x-icon :name="d.manualPair?'arrow_back':'vpn_key'"></x-icon><span x-text="d.manualPair?'Back to quick setup':'Pair manually with SSH keys'"></span>
     </button>

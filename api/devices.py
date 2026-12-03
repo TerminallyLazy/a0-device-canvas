@@ -10,11 +10,12 @@ class Devices(ApiHandler):
         try:
             runtime.enabled()
             action = input.get("action")
-            if action == "setup":
-                from usr.plugins.device_canvas.helpers.host_setup import target
-                connected = target(input.get("chat"))
-                return {"client_key": await asyncio.to_thread(runtime.public_key), "profile": runtime.settings(),
-                        "connector": connected[1] if connected else ""}
+            if action in {"setup", "host_access"}:
+                from usr.plugins.device_canvas.helpers.host_setup import availability
+                access = availability(input.get("chat"))
+                if action == "host_access":
+                    return access
+                return {"client_key": await asyncio.to_thread(runtime.public_key), "profile": runtime.settings(), **access}
             if action == "setup_command":
                 command = await asyncio.to_thread(lambda: pairing.offer(input, runtime.public_key()))
                 return Response(json.dumps(command), mimetype="application/json",

@@ -247,8 +247,9 @@ api.on('upgrade',async(req,client,head)=>{
 });
 await new Promise((ok,bad)=>api.once('error',bad).listen(apiSocket,ok));
 // The setup command proves which public key to pin. SSH still authenticates both peers.
-const ident = pairingTicket ? 'DeviceCanvas_1 ' + hostPublic.split(' ')[1] + '.' +
-  createHmac('sha256', Buffer.from(pairingTicket, 'hex')).update(hostPublic).digest('hex') : undefined;
+const agentMode = values['allow-agent'] ? '1' : '0';
+const ident = pairingTicket ? 'DeviceCanvas_2 ' + hostPublic.split(' ')[1] + '.' +
+  createHmac('sha256', Buffer.from(pairingTicket, 'hex')).update(hostPublic+' '+agentMode).digest('hex') + '.' + agentMode : undefined;
 const endpoint=new ssh2.Server({hostKeys:[identity],ident},connection=>{
   connection.on('error',()=>{});
   connection.on('authentication',ctx=>{

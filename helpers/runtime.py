@@ -59,6 +59,17 @@ def settings():
     return json.loads(path.read_text()) if path.exists() else {}
 
 
+def save_settings(profile):
+    with tempfile.NamedTemporaryFile(mode="w", dir=PRIVATE, delete=False) as tmp:
+        path = Path(tmp.name)
+        try:
+            json.dump(profile, tmp)
+            tmp.flush()
+            path.replace(PRIVATE / "host.json")
+        finally:
+            path.unlink(missing_ok=True)
+
+
 def configure(data):
     global _tunnel, _sock
     host, port = address(data)
@@ -71,16 +82,22 @@ def configure(data):
     with LOCK:
         public_key()
         profile = dict(host=host, port=port, host_key=" ".join(fields[:2]))
-        if settings() == profile:
+        saved = settings()
+        same_host = all(saved.get(key) == value for key, value in profile.items())
+        if same_host:
+            profile = {**saved, **profile}
+        if isinstance(data.get("agent_preference"), bool):
+            profile["agent_preference"] = data["agent_preference"]
+        if same_host:
             ensure_tunnel()
+            if profile != saved:
+                save_settings(profile)
         else:
             # Authenticate the candidate before disturbing the current host or its devices.
             proc, sock = start_tunnel(profile)
             try:
-                tmp = PRIVATE / "host.json.tmp"
-                tmp.write_text(json.dumps(profile))
                 cleanup()
-                tmp.replace(PRIVATE / "host.json")
+                save_settings(profile)
             except BaseException:
                 discard_tunnel(proc, sock)
                 raise

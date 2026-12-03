@@ -7,7 +7,7 @@ from helpers.errors import RepairableException
 from helpers.tool_policy import ensure_retired_host_tool_allowed, ensure_tool_allowed
 from plugins._a0_connector.helpers.host_execution import HostExecution
 from plugins._a0_connector.helpers.ws_runtime import (
-    launcher_gateway_metadata_for_sid, remote_exec_metadata_for_sid, remote_file_metadata_for_sid,
+    launcher_gateway_metadata_for_sid, launcher_gateway_status, remote_exec_metadata_for_sid, remote_file_metadata_for_sid,
     remote_tool_sids_for_context, select_remote_exec_target_sid,
 )
 
@@ -24,7 +24,10 @@ def target(chat):
                 if (remote_exec_metadata_for_sid(s) or {}).get("enabled")
                 and (remote_file_metadata_for_sid(s) or {}).get("enabled")
                 and (remote_file_metadata_for_sid(s) or {}).get("write_enabled")]
-    if not sid or eligible != [sid]:
+    gateway = launcher_gateway_metadata_for_sid(sid) if sid else None
+    if gateway and (not gateway["master_enabled"] or not gateway["scopes"].get("code_execution")):
+        return None
+    if not sid or (eligible != [sid] and not (gateway and not launcher_gateway_status()["multiple_hosts"])):
         return None
     root = (remote_file_metadata_for_sid(sid) or {}).get("root_path", "")
     if not root.startswith("/"):
@@ -35,9 +38,25 @@ def target(chat):
         ensure_retired_host_tool_allowed(ctx.agent0, "code_execution_remote", tool_args=args)
     except RepairableException:
         return None
-    gateway = launcher_gateway_metadata_for_sid(sid) or {}
     return ctx, {"id": hashlib.sha256(sid.encode()).hexdigest(),
-                 "name": gateway.get("host_label") or "your connected computer"}
+                 "name": (gateway or {}).get("host_label") or "your connected computer",
+                 "kind": "launcher" if gateway else "cli"}
+
+
+def availability(chat):
+    connected = target(chat)
+    if connected:
+        return {"connector": connected[1], "launcher_hint": ""}
+    status = launcher_gateway_status()
+    gateway = status.get("gateway")
+    hint = ""
+    if status.get("multiple_hosts"):
+        hint = "Several Launcher hosts are connected. Select one host for this instance to use one-click setup."
+    elif gateway and (not gateway.get("master_enabled") or not gateway["scopes"].get("code_execution")):
+        hint = "In A0 Launcher, open Host access for this instance. Enable Edit files and Run commands. This page updates automatically."
+    elif gateway:
+        hint = "Launcher is connected. This chat needs an available Mac or Linux host with permission to run setup."
+    return {"connector": None, "launcher_hint": hint}
 
 
 async def start(data):

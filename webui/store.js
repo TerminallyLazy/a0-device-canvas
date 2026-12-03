@@ -10,6 +10,7 @@ import {startPairing, stopWaiting} from "/plugins/device_canvas/webui/pairing.js
 
 const mini=new FloatingPreview();
 let panelRevision=0;
+let accessRefreshAt=0, accessPending=false;
 const ws=createNamespacedClient("/ws");
 ws.addHandlers(["plugins/device_canvas/ws_devices"]);
 let textFrames=false;
@@ -135,6 +136,7 @@ async function presentMini(owner,state) {
 setInterval(followAgent,1900);
 async function sync() {
   if(!store.visible || document.hidden || syncBusy || store.busy) return;
+  if(store.setup && !store.pairPhase && Date.now()>=accessRefreshAt)void store.refreshHostAccess();
   if(!chat()) {cancelView();store.current=null;return;}
   syncBusy=true;
   const started=chat();
@@ -153,7 +155,7 @@ async function sync() {
 const model={
   visible:false,panelVisible:false,floating:false,current:null,catalogMode:false,phoneMode:false,menu:"",detail:{},captureBusy:false,frameAspect:.465,allowed:false,inputReady:false,live:false,devices:[],warnings:[],hostAgent:false,
   busy:false,error:"",selected:"",setup:false,host:"host.docker.internal",port:5094,hostKey:"",clientKey:"",
-  pairPhase:"",pairIssue:"",setupCommand:"",showCommand:false,connector:"",manualPair:false,listenAddress:"127.0.0.1",enableHostAgent:false,savedHost:"",pairNotice:"",
+  pairPhase:"",pairIssue:"",setupCommand:"",showCommand:false,connector:null,launcherHint:"",manualPair:false,listenAddress:"127.0.0.1",enableHostAgent:true,savedHost:"",pairNotice:"",
   app:"",url:"",launching:false,orientation:"portrait",chatId:"",
   async show() {
     if(this.visible) return;
@@ -234,13 +236,31 @@ const model={
   miniKey(event,resize){mini.key(event,resize);},
   async loadSetup() {
     try{
-      const r=await api("setup");this.clientKey=r.client_key;this.savedHost=r.profile.host||"";this.connector=r.connector||"";
-      if(r.profile.host) {this.host=r.profile.host;this.port=r.profile.port;this.hostKey=r.profile.host_key;}
+      const r=await api("setup");this.clientKey=r.client_key;this.savedHost=r.profile.host||"";this.connector=r.connector;this.launcherHint=r.launcher_hint||"";
+      if(r.profile.host) {
+        this.host=r.profile.host;this.port=r.profile.port;this.hostKey=r.profile.host_key;
+        this.enableHostAgent=r.profile.agent_preference ?? true;
+      }
       else {this.setup=true;if(this.visible)void startPairing(this,"detect");}
     }catch(e){this.pairIssue=e.message;this.setup=true;}
   },
+  async refreshHostAccess(){
+    if(accessPending)return;
+    const owner=chat();
+    accessPending=true;accessRefreshAt=Date.now()+3500;
+    try{
+      const r=await api("host_access");
+      if(owner===chat() && this.setup){this.connector=r.connector;this.launcherHint=r.launcher_hint||"";}
+    }catch{if(owner===chat())this.connector=null;}
+    finally{accessPending=false;}
+  },
+  async openFromSettings(project){
+    const chats=globalThis.Alpine.store("chats");
+    if(!chat() && !await chats.newChat(project||undefined))return;
+    await globalThis.Alpine.store("rightCanvas").openModalSurface("devices");
+  },
   openSetup(){
-    this.manualPair=false;this.pairIssue="";this.error="";this.pairNotice="";this.setup=true;
+    this.manualPair=false;this.pairIssue="";this.error="";this.pairNotice="";this.setup=true;void this.refreshHostAccess();
   },
   leaveSetup(){
     stopWaiting(this);this.setup=false;this.pairIssue="";this.manualPair=false;

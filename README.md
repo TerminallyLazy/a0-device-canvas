@@ -8,15 +8,17 @@ Install the release ZIP in **Settings → Plugins**, enable **Device Canvas**, a
 
 ## Pair a device host
 
-Open **Devices → Device host**. If this chat has a supported A0 CLI host with shell and write access, choose **Connect computer**. Agent Zero starts the companion on that computer and verifies the SSH connection. Existing host and Tool Access permissions govern availability.
+After installing Device Canvas from the Plugin Hub, choose **Open Devices** in the plugin’s settings or select **Devices** in a chat. On first use the setup page opens automatically. Opening Devices from settings starts a chat if you have none selected.
+
+**A0 Launcher:** choose **Connect with A0 Launcher**. The plugin uses the connected computer shown on the button’s setup card. If needed, open **Host access** for this instance in Launcher and enable **Edit files** and **Run commands**. Device Canvas updates the button while this page is open. A supported standalone A0 CLI with shell and write access offers **Connect computer**. Either button installs the companion, verifies its SSH identity and opens your device list.
 
 For a new computer, choose **Copy setup command** and paste it into Terminal on the Mac or Linux machine that runs your devices. This one-use command retrieves the companion from your own Agent Zero, installs the pinned dependencies, and starts it in the background. Return to Devices. Pairing finishes automatically, and you can close Terminal. Use **Show command** to select it manually if the browser blocks clipboard access.
 
 The setup command is valid for 15 minutes. It needs a network route from the device computer to the Agent Zero URL in your browser. The companion runs as your user until stopped or the host restarts. To start it again, repeat setup. The terminal prints the stop command. Code and the companion log are stored under `~/.local/share/agent-zero/device-canvas/` by default.
 
-The companion requires Node.js 22.12 or later. iOS requires a Mac with Xcode. Android requires a Mac or Linux workstation with the Android SDK command-line tools, Platform-Tools, Emulator, ffmpeg with libx264, and an AVD with an installed system image.
+Setup uses a working Node.js 22.12+ and npm, or installs a checksum-verified private Node.js 24.23.0 runtime on ARM64 and x86-64 macOS or glibc Linux. iOS requires a Mac with Xcode. Android requires a Mac or Linux workstation with the Android SDK command-line tools, Platform-Tools, Emulator, ffmpeg with libx264, and an AVD with an installed system image.
 
-**Connection options** provides the host address, SSH port and companion listen address. The defaults suit Docker Desktop on the same computer. For a remote or Linux Docker host, use an address reachable from Agent Zero and bind the companion to its private network interface. Choose these options before starting setup. To enable agent control, select **Allow agent control on this host** before setup and grant access in the relevant chat.
+**Connection options** provides the host address, SSH port and companion listen address. The defaults suit Docker Desktop on the same computer. For a remote or Linux Docker host, use an address reachable from Agent Zero and bind the companion to its private network interface. Choose these options before starting setup. **Allow agent control on this host** starts checked. Clear it before setup for a manual-only host. Each chat and its subagents still need a separate grant in Devices. Rerunning setup applies your choice to the running companion and remembers it for this host.
 
 **Pair manually with SSH keys** supports existing companions. From the plugin’s `host` folder, run the following with the client public key shown in the form. Paste the host public key printed by the companion, enter its address and choose **Connect host**.
 

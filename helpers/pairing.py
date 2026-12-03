@@ -52,14 +52,14 @@ def setup_script(data, client_key):
     if ipaddress.ip_address(bind).is_unspecified:
         raise ValueError("Choose loopback or a specific network interface on the device host.")
     config = {"clientKey": client_key, "ticket": proof_key(data), "port": port, "bind": bind,
-              "allowAgent": data.get("allow_agent") is True}
+              "allowAgent": data.get("allow_agent", True) is True}
     files = {name: (HOST_FILES / name).read_text() for name in
              ("server.mjs", "settings.mjs", "package.json", "package-lock.json")}
     payload = gzip.compress(json.dumps({"files": files, "config": config}).encode())
     encoded = textwrap.fill(base64.b64encode(payload).decode(), width=76)
     installer = (HOST_FILES / "setup.cjs").read_text()
-    return ("device_canvas_setup() {\n"
-            "command -v node >/dev/null 2>&1 || { echo 'Install Node.js 22.12 or later from https://nodejs.org, then try again.'; return 1; }\n"
+    bootstrap = (HOST_FILES / "node-runtime.sh").read_text()
+    return (bootstrap + "\ndevice_canvas_setup() {\ndevice_canvas_node || return 1\n"
             "node <<'DEVICE_CANVAS_NODE'\n" + installer + "\ninstall(`" + encoded +
             "`).catch(e=>{console.error(e.message);process.exitCode=1;});\nDEVICE_CANVAS_NODE\n}\ndevice_canvas_setup\n")
 
@@ -106,11 +106,13 @@ def discover(data):
             banner = bytes(data).split(b"\n", 1)[0].strip()
     except OSError:
         return {"state": "waiting"}
-    match = re.fullmatch(rb"SSH-2.0-DeviceCanvas_1 ([A-Za-z0-9+/]{68})\.([a-f0-9]{64})", banner)
-    if not match:
+    match = re.fullmatch(rb"SSH-2.0-DeviceCanvas_([12]) ([A-Za-z0-9+/]{68})\.([a-f0-9]{64})(?:\.([01]))?", banner)
+    if not match or (match[1] == b"2") != bool(match[4]):
         return {"state": "other"}
-    key = b"ssh-ed25519 " + match[1]
-    signature = hmac.new(bytes.fromhex(ticket), key, hashlib.sha256).hexdigest().encode()
-    if not hmac.compare_digest(signature, match[2]):
+    key = b"ssh-ed25519 " + match[2]
+    signed = key + b" " + match[4] if match[4] else key
+    signature = hmac.new(bytes.fromhex(ticket), signed, hashlib.sha256).hexdigest().encode()
+    if not hmac.compare_digest(signature, match[3]):
         return {"state": "other"}
-    return {"state": "ready", "host_key": key.decode("ascii")}
+    return {"state": "ready", "host_key": key.decode("ascii"),
+            "agent": match[4] == b"1" if match[4] else None}
