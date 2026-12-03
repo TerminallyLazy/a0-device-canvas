@@ -4,18 +4,18 @@
 <body><section class="device-canvas" x-data="{get d(){return $store.deviceCanvas}}">
   <div class="dc-bar" x-show="d.current && !d.catalogMode && !d.setup">
     <button class="dc-device-back" @click="d.listView()" title="Device list" aria-label="Device list"><x-icon name="arrow_back"></x-icon></button>
-    <strong x-text="d.current?.device.name"></strong><span class="dc-grow"></span>
+    <strong class="dc-active-device" :data-platform="d.current?.device.platform"><span class="dc-platform-mark" aria-hidden="true"></span><span x-text="d.current?.device.name"></span></strong><span class="dc-grow"></span>
     <button class="dc-float-button" aria-label="Float device over chat" title="Float device over chat" @click="d.floatOverChat()"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#picture-in-picture-2"></use></svg></button>
     <button @click="d.openSetup()" aria-label="Device host" title="Device host"><x-icon name="settings"></x-icon></button>
   </div>
   <div class="dc-catalog" x-show="(!d.current || d.catalogMode) && !d.setup">
     <template x-for="group in [{id:'ios',title:'iOS Simulators'},{id:'android',title:'Android Emulators'}]" :key="group.id">
-      <section class="dc-group" x-show="d.sorted(group.id).length">
-        <h3><x-icon name="smartphone"></x-icon><span x-text="group.title"></span></h3>
+      <section class="dc-group" :data-platform="group.id" x-show="d.sorted(group.id).length">
+        <h3><span class="dc-platform-mark" aria-hidden="true"></span><span x-text="group.title"></span></h3>
         <div class="dc-list">
           <template x-for="item in d.sorted(group.id)" :key="item.id">
             <div class="dc-row">
-              <span class="dc-device-icon"><x-icon name="smartphone"></x-icon></span>
+              <span class="dc-device-icon" aria-hidden="true"><span class="dc-platform-mark"></span></span>
               <span class="dc-row-title"><strong x-text="item.name"></strong><small x-text="d.host+' · '+item.version+' · '+(item.booted?'Running':'Stopped')"></small></span>
               <button x-show="item.booted" :disabled="d.busy" @click="d.stopRows([item])" :aria-label="'Stop '+item.name" title="Stop device"><x-icon name="stop"></x-icon></button>
               <button :disabled="d.busy" @click="d.openRow(item)" :aria-label="(item.booted?'Open ':'Start ')+item.name"><x-icon :name="item.booted?'north_east':'play_arrow'"></x-icon><span x-text="item.booted?'Open':'Start'"></span></button>

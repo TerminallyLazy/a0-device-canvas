@@ -66,3 +66,5 @@ To build the installable ZIP from a committed revision, run `git archive --forma
 ## Credits and licensing
 
 Device Canvas is distributed under the [MIT license](LICENSE). Its device rendering and gesture code comes from [T3 Code](https://github.com/pingdotgg/t3code/tree/23edd5bf83519a18e85277abc618d79e07447513/packages/client-runtime/src/device). The viewer bundles Three.js and the controls use Lucide icons. Their notices are included with the plugin. [T3 Code license](LICENSE-T3) · [Three.js license](webui/vendor/LICENSE-three) · [Lucide license](webui/vendor/LICENSE-lucide)
+
+The Apple and Android marks come from [Simple Icons 16.39.0](https://github.com/simple-icons/simple-icons/tree/16.39.0/icons). Apple is a trademark of Apple Inc. The Android robot is reproduced from work created and shared by Google and used under the [Creative Commons Attribution 3.0 license](https://creativecommons.org/licenses/by/3.0/).
