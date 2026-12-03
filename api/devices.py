@@ -1,7 +1,8 @@
 import asyncio
+import json
 from flask import Response
 from helpers.api import ApiHandler
-from usr.plugins.device_canvas.helpers import runtime
+from usr.plugins.device_canvas.helpers import pairing, runtime
 
 
 class Devices(ApiHandler):
@@ -10,7 +11,19 @@ class Devices(ApiHandler):
             runtime.enabled()
             action = input.get("action")
             if action == "setup":
-                return {"client_key": await asyncio.to_thread(runtime.public_key), "profile": runtime.settings()}
+                from usr.plugins.device_canvas.helpers.host_setup import target
+                connected = target(input.get("chat"))
+                return {"client_key": await asyncio.to_thread(runtime.public_key), "profile": runtime.settings(),
+                        "connector": connected[1] if connected else ""}
+            if action == "setup_command":
+                command = await asyncio.to_thread(lambda: pairing.offer(input, runtime.public_key()))
+                return Response(json.dumps(command), mimetype="application/json",
+                                headers={"Cache-Control": "no-store"})
+            if action == "start_companion":
+                from usr.plugins.device_canvas.helpers.host_setup import start
+                return await start(input)
+            if action == "discover":
+                return await asyncio.to_thread(pairing.discover, input)
             if action == "connect":
                 return await asyncio.to_thread(runtime.configure, input)
             if action not in {"list","open","close","shutdown","grant","status","launch","rotate","stop_target","setting","screenshot"}:

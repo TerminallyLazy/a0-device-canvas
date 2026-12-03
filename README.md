@@ -8,14 +8,22 @@ Install the release ZIP in **Settings → Plugins**, enable **Device Canvas**, a
 
 ## Pair a device host
 
-On a Mac with Xcode, or a Mac/Linux workstation with the Android SDK, extract the plugin ZIP and open its `host` directory. Android requires the SDK command-line tools, Platform-Tools, Emulator, ffmpeg with libx264, and an AVD with an installed system image. Use Node 22.12 or later. In Devices, open the host settings and copy the **client public key**.
+Open **Devices → Device host**. If this chat has a supported A0 CLI host with shell and write access, choose **Connect computer**. Agent Zero starts the companion on that computer and verifies the SSH connection. Existing host and Tool Access permissions govern availability.
+
+For a new computer, choose **Copy setup command** and paste it into Terminal on the Mac or Linux machine that runs your devices. This one-use command retrieves the companion from your own Agent Zero, installs the pinned dependencies, and starts it in the background. Return to Devices. Pairing finishes automatically, and you can close Terminal. Use **Show command** to select it manually if the browser blocks clipboard access.
+
+The setup command is valid for 15 minutes. It needs a network route from the device computer to the Agent Zero URL in your browser. The companion runs as your user until stopped or the host restarts. To start it again, repeat setup. The terminal prints the stop command. Code and the companion log are stored under `~/.local/share/agent-zero/device-canvas/` by default.
+
+The companion requires Node.js 22.12 or later. iOS requires a Mac with Xcode. Android requires a Mac or Linux workstation with the Android SDK command-line tools, Platform-Tools, Emulator, ffmpeg with libx264, and an AVD with an installed system image.
+
+**Connection options** provides the host address, SSH port and companion listen address. The defaults suit Docker Desktop on the same computer. For a remote or Linux Docker host, use an address reachable from Agent Zero and bind the companion to its private network interface. Choose these options before starting setup. To enable agent control, select **Allow agent control on this host** before setup and grant access in the relevant chat.
+
+**Pair manually with SSH keys** supports existing companions. From the plugin’s `host` folder, run the following with the client public key shown in the form. Paste the host public key printed by the companion, enter its address and choose **Connect host**.
 
 ```sh
 npm ci --omit=dev --ignore-scripts
 node server.mjs --client-key 'ssh-ed25519 PUBLIC_KEY_FROM_AGENT_ZERO'
 ```
-
-Paste the companion’s **host public key** into its pairing form. The companion listens on loopback port 5094 and accepts a private forward to its device service. On Docker Desktop enter `host.docker.internal`. For a remote machine start the companion with `--bind` set to its private network address and enter that address in Agent Zero. Keep the companion running during use. To let agents drive this host, append `--allow-agent` to the launch command and enable the permission switch in the relevant chat.
 
 ## View and interact
 

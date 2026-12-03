@@ -2,13 +2,13 @@
 <script type="module" src="/plugins/device_canvas/webui/apple-connect.js"></script>
 <link rel="stylesheet" href="/plugins/device_canvas/webui/devices.css"></head>
 <body><section class="device-canvas" x-data="{get d(){return $store.deviceCanvas}}">
-  <div class="dc-bar" x-show="d.current && !d.catalogMode">
+  <div class="dc-bar" x-show="d.current && !d.catalogMode && !d.setup">
     <button class="dc-device-back" @click="d.listView()" title="Device list" aria-label="Device list"><x-icon name="arrow_back"></x-icon></button>
     <strong x-text="d.current?.device.name"></strong><span class="dc-grow"></span>
     <button class="dc-float-button" aria-label="Float device over chat" title="Float device over chat" @click="d.floatOverChat()"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#picture-in-picture-2"></use></svg></button>
-    <button @click="d.setup=!d.setup" aria-label="Device host" title="Device host"><x-icon name="settings"></x-icon></button>
+    <button @click="d.openSetup()" aria-label="Device host" title="Device host"><x-icon name="settings"></x-icon></button>
   </div>
-  <div class="dc-catalog" x-show="!d.current || d.catalogMode">
+  <div class="dc-catalog" x-show="(!d.current || d.catalogMode) && !d.setup">
     <template x-for="group in [{id:'ios',title:'iOS Simulators'},{id:'android',title:'Android Emulators'}]" :key="group.id">
       <section class="dc-group" x-show="d.sorted(group.id).length">
         <h3><x-icon name="smartphone"></x-icon><span x-text="group.title"></span></h3>
@@ -24,27 +24,93 @@
         </div>
       </section>
     </template>
-    <div class="dc-bar"><button @click="d.refresh()" :disabled="d.busy">Refresh devices</button>
-      <button @click="d.stopRows(d.devices.filter(x=>x.booted))" :disabled="d.busy || !d.devices.some(x=>x.booted)">Stop all devices</button>
-      <span class="dc-grow"></span><button type="button" @click="$store.deviceCanvasApple.open()">App Store Connect</button>
-      <button @click="d.setup=!d.setup" title="Device host" aria-label="Device host"><x-icon name="settings"></x-icon></button>
-    </div>
+    <nav class="dc-catalog-tools" aria-label="Device actions">
+      <button type="button" @click="d.refresh()" :disabled="d.busy || !d.savedHost || !d.chatId"><x-icon name="refresh"></x-icon>Refresh</button>
+      <button type="button" class="dc-stop-all" @click="d.stopRows(d.devices.filter(x=>x.booted))" :disabled="d.busy || !d.devices.some(x=>x.booted)"><x-icon name="stop_circle"></x-icon>Stop all</button>
+      <button type="button" class="dc-apple-link" @click="$store.deviceCanvasApple.open()"><x-icon name="storefront"></x-icon>App Store Connect</button>
+      <button type="button" @click="d.openSetup()" aria-label="Device host" title="Device host settings"><x-icon name="settings"></x-icon>Device host</button>
+    </nav>
   </div>
-  <form class="dc-setup" x-show="d.setup" @submit.prevent="d.pair()">
-    <strong>Pair a device host</strong>
-    <p>On the Mac or Linux device host, start the companion from the plugin’s host folder with this client public key.</p>
-    <label>Client public key<input readonly :value="d.clientKey" @focus="$el.select()"></label>
-    <label>Host<input required x-model="d.host"></label>
-    <label>SSH port<input required type="number" min="1" max="65535" x-model="d.port"></label>
-    <label>Host public key<input required x-model="d.hostKey" placeholder="ssh-ed25519 …"></label>
-    <button :disabled="d.busy">Connect</button>
-  </form>
-  <p class="dc-message" role="alert" x-show="d.error" x-text="d.error"></p>
-  <p class="dc-message" x-show="d.busy">Connecting to device host…</p>
+
+  <section class="dc-host" aria-label="Device host settings" x-show="d.setup">
+    <nav class="dc-host-nav" aria-label="Device settings navigation">
+      <button class="dc-quiet" type="button" @click="d.leaveSetup()" :disabled="d.busy"><x-icon name="arrow_back"></x-icon>Devices</button>
+      <button class="dc-quiet" type="button" @click="$store.deviceCanvasApple.open()"><x-icon name="storefront"></x-icon>App Store Connect</button>
+    </nav>
+    <header class="dc-host-heading">
+      <img src="/plugins/device_canvas/webui/thumbnail.png" width="44" height="44" alt="">
+      <div><h2>Device host</h2><p>Connect the computer that runs your simulators.</p></div>
+    </header>
+
+    <div class="dc-host-card" x-show="!d.manualPair">
+      <div class="dc-host-card-head">
+        <span class="dc-host-icon"><x-icon name="terminal"></x-icon></span>
+        <div><h3>Connect your computer</h3><p>macOS &amp; Linux · Node.js 22.12+</p></div>
+      </div>
+      <div class="dc-host-body">
+        <p x-show="!d.pairPhase" x-text="d.connector ? ('Set up the companion on '+d.connector.name+'. It runs in the background and pairs automatically.') : 'Paste one command into Terminal on your device computer. It starts the companion in the background and connects it here.'"></p>
+        <div class="dc-host-buttons" x-show="!d.pairPhase">
+          <button class="dc-primary" type="button" @click="d.startPairing(d.connector?'connector':'terminal')" :disabled="d.busy">
+            <x-icon :name="d.connector?'power':'content_copy'"></x-icon><span x-text="d.connector?'Connect computer':'Copy setup command'"></span>
+          </button>
+          <button class="dc-quiet" type="button" x-show="d.connector" @click="d.startPairing('terminal')">Use Terminal instead</button>
+        </div>
+        <div class="dc-pair-status" x-show="!!d.pairPhase" role="status">
+          <x-icon name="sensors"></x-icon><span x-text="d.pairPhase==='connecting'?'Verifying the connection…':d.pairPhase==='starting'?'Starting the companion on your computer…':d.pairPhase==='preparing'?'Preparing setup…':d.pairPhase==='other'?'This port is already in use. Reconnect to the saved host or choose another port below.':d.setupCommand?(d.showCommand?'Paste the command into Terminal on your device computer.':'Command copied. Paste it into Terminal on your device computer.'):'Waiting for the companion…'"></span>
+          <button type="button" class="dc-quiet" @click="d.cancelPairing()" :disabled="d.busy">Cancel</button>
+        </div>
+        <div class="dc-command" x-show="d.setupCommand">
+          <button class="dc-quiet" type="button" :aria-expanded="d.showCommand" @click="d.showCommand=!d.showCommand" x-text="d.showCommand?'Hide command':'Show command'"></button>
+          <textarea x-show="d.showCommand" aria-label="Terminal setup command" rows="3" readonly :value="d.setupCommand" @focus="$el.select()"></textarea>
+        </div>
+      </div>
+      <details class="dc-host-options">
+        <summary><x-icon name="tune"></x-icon>Connection options<x-icon class="dc-chevron" name="expand_more"></x-icon></summary>
+        <fieldset :disabled="!!d.pairPhase || d.busy">
+          <div class="dc-host-address">
+            <label>Host address<input x-model.trim="d.host" autocomplete="off" spellcheck="false" placeholder="host.docker.internal"></label>
+            <label>SSH port<input x-model="d.port" type="number" min="1" max="65535" inputmode="numeric"></label>
+          </div>
+          <label>Companion listen address<input x-model.trim="d.listenAddress" autocomplete="off" spellcheck="false" placeholder="127.0.0.1">
+            <small>For a remote host, use its private network IP here and its reachable address above.</small>
+          </label>
+          <label class="dc-host-check"><input type="checkbox" x-model="d.enableHostAgent"><span>Allow agent control on this host<small>You choose which chats may use it in Devices.</small></span></label>
+        </fieldset>
+      </details>
+    </div>
+
+    <form class="dc-host-card" x-show="d.manualPair" @submit.prevent="d.pair()">
+      <div class="dc-host-card-head">
+        <span class="dc-host-icon"><x-icon name="key"></x-icon></span>
+        <div><h3>Manual SSH pairing</h3><p>For a companion you already run yourself.</p></div>
+      </div>
+      <fieldset class="dc-manual-fields" :disabled="d.busy">
+        <label>Agent Zero public key<input readonly :value="d.clientKey" @focus="$el.select()" class="dc-key" spellcheck="false"><small>Use this key with the companion’s <code>--client-key</code> option.</small></label>
+        <div class="dc-host-address">
+          <label>Host address<input required x-model.trim="d.host" autocomplete="off" spellcheck="false"></label>
+          <label>SSH port<input required type="number" min="1" max="65535" x-model="d.port"></label>
+        </div>
+        <label>Host public key<textarea required rows="2" x-model.trim="d.hostKey" placeholder="Paste the ssh-ed25519 key from the companion window" spellcheck="false"></textarea></label>
+        <button class="dc-primary" type="submit"><x-icon name="link"></x-icon><span x-text="d.busy?'Connecting…':'Connect host'"></span></button>
+      </fieldset>
+    </form>
+
+    <div class="dc-host-error" role="alert" x-show="d.pairIssue"><x-icon name="error_outline"></x-icon><span x-text="d.pairIssue"></span></div>
+    <div class="dc-host-saved" x-show="d.savedHost && !d.manualPair && !d.pairPhase">
+      <div><small>Saved host</small><strong x-text="d.savedHost"></strong></div>
+      <button type="button" @click="d.reconnect()" :disabled="d.busy"><x-icon name="sync"></x-icon><span x-text="d.busy?'Connecting…':'Reconnect'"></span></button>
+    </div>
+    <button class="dc-host-switch dc-quiet" type="button" @click="d.changePairMode()" :disabled="d.busy">
+      <x-icon :name="d.manualPair?'arrow_back':'vpn_key'"></x-icon><span x-text="d.manualPair?'Back to quick setup':'Pair manually with SSH keys'"></span>
+    </button>
+  </section>
+  <p class="dc-message dc-pair-notice" role="status" x-show="!d.setup && d.pairNotice && !d.error" x-text="d.pairNotice"></p>
+  <p class="dc-message" role="alert" x-show="d.error && !d.setup" x-text="d.error"></p>
+  <p class="dc-message" x-show="d.busy && !d.setup">Updating devices…</p>
   <p class="dc-message" x-show="!d.busy && !d.current && !d.setup && !d.error && !d.devices.length" x-text="d.chatId ? 'No devices discovered on this host.' : 'Select a chat to open a device.'"></p>
-  <p class="dc-message" x-show="d.current?.device.streamNotice" x-text="d.current?.device.streamNotice"></p>
-  <details class="dc-message" x-show="d.warnings.length"><summary>Host diagnostics</summary><template x-for="w in d.warnings"><p x-text="w"></p></template></details>
-  <div class="dc-stage" x-data="{get d(){return $store.deviceCanvas}}" x-show="d.current && !d.catalogMode" @keydown.escape="d.menu=''">
+  <p class="dc-message" x-show="!d.setup && d.current?.device.streamNotice" x-text="d.current?.device.streamNotice"></p>
+  <details class="dc-message" x-show="!d.setup && d.warnings.length"><summary>Host diagnostics</summary><template x-for="w in d.warnings"><p x-text="w"></p></template></details>
+  <div class="dc-stage" x-data="{get d(){return $store.deviceCanvas}}" x-show="d.current && !d.catalogMode && (!d.setup || d.floating)" @keydown.escape="d.menu=''">
     <header class="dc-mini-bar" x-show="d.floating">
       <button type="button" class="dc-mini-grip" aria-label="Move floating preview" title="Drag to move, or use the arrow keys"
         @pointerdown="d.miniStart($event)" @pointermove="d.miniMove($event)" @pointerup="d.miniFinish($event)" @pointercancel="d.miniFinish($event)" @lostpointercapture="d.miniFinish($event)" @keydown="d.miniKey($event,false)"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#grip-horizontal"></use></svg></button>
@@ -91,10 +157,10 @@
       <template x-if="d.menu==='more'"><div><button @click="d.floatOverChat()">Float device over chat</button><button @click="d.float()">Expand / dock device</button><button @click="d.close()">Close device panel</button><button @click="d.close(true)">Power off device</button></div></template>
     </div>
   </div>
-  <form class="dc-setup" x-show="d.current && d.launching" @submit.prevent="d.launch()">
+  <form class="dc-setup" x-show="d.current && d.launching && !d.setup" @submit.prevent="d.launch()">
     <label>Bundle or package ID<input x-model="d.app" required></label>
     <label>Development URL (optional)<input x-model="d.url" placeholder="exp://…"></label>
     <button>Launch app</button>
   </form>
-  <label class="dc-grant" x-show="(!d.current || d.catalogMode) && d.hostAgent"><input type="checkbox" :checked="d.allowed" @change="d.grant($event.target.checked)"> Allow this chat and its subagents to use devices</label>
+  <label class="dc-grant" x-show="(!d.current || d.catalogMode) && d.hostAgent && !d.setup"><input type="checkbox" :checked="d.allowed" @change="d.grant($event.target.checked)"> Allow this chat and its subagents to use devices</label>
 </section></body></html>

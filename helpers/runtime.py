@@ -10,11 +10,13 @@ import re
 import secrets
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 from urllib.parse import urlencode
 
 from agent import Agent, AgentContext
+from usr.plugins.device_canvas.helpers.pairing import address
 from usr.plugins.device_canvas.helpers.targeting import choose
 from helpers import files, plugins
 
@@ -58,11 +60,9 @@ def settings():
 
 
 def configure(data):
-    host = str(data.get("host", "")).strip()
-    port = int(data.get("port", 5094))
+    global _tunnel, _sock
+    host, port = address(data)
     fields = str(data.get("host_key", "")).strip().split()
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:-]{0,252}", host) or not 1 <= port <= 65535:
-        raise ValueError("Enter a host name and valid SSH port.")
     if len(fields) < 2 or fields[0] != "ssh-ed25519":
         raise ValueError("Paste the host public key printed by the device host.")
     raw = base64.b64decode(fields[1], validate=True)
@@ -71,13 +71,46 @@ def configure(data):
     with LOCK:
         public_key()
         profile = dict(host=host, port=port, host_key=" ".join(fields[:2]))
-        if settings() != profile:
-            cleanup()
-            tmp = PRIVATE / "host.json.tmp"
-            tmp.write_text(json.dumps(profile))
-            tmp.replace(PRIVATE / "host.json")
-        ensure_tunnel()
+        if settings() == profile:
+            ensure_tunnel()
+        else:
+            # Authenticate the candidate before disturbing the current host or its devices.
+            proc, sock = start_tunnel(profile)
+            try:
+                tmp = PRIVATE / "host.json.tmp"
+                tmp.write_text(json.dumps(profile))
+                cleanup()
+                tmp.replace(PRIVATE / "host.json")
+            except BaseException:
+                discard_tunnel(proc, sock)
+                raise
+            _tunnel, _sock = proc, sock
         return {"fingerprint": "SHA256:" + base64.b64encode(hashlib.sha256(raw).digest()).decode().rstrip("=")}
+
+
+def start_tunnel(profile):
+    directory = Path(tempfile.mkdtemp(prefix="ssh-", dir=PRIVATE))
+    known, sock = directory / "known", directory / "api.sock"
+    proc = None
+    try:
+        known.write_text("device-canvas " + profile["host_key"] + "\n")
+        cmd = ["ssh","-F","/dev/null","-N","-T","-oBatchMode=yes","-oIdentitiesOnly=yes",
+               "-oStrictHostKeyChecking=yes","-oHostKeyAlias=device-canvas","-oGlobalKnownHostsFile=/dev/null",
+               "-oUserKnownHostsFile=" + str(known),"-oExitOnForwardFailure=yes","-oConnectTimeout=6",
+               "-oServerAliveInterval=10","-oServerAliveCountMax=2","-oStreamLocalBindMask=0177",
+               "-i",str(PRIVATE / "client"),"-p",str(profile["port"]),"-L",str(sock)+":device-canvas:80",
+               "devices@" + profile["host"]]
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(90):
+            if proc.poll() is not None:
+                break
+            if sock.exists():
+                return proc, sock
+            time.sleep(0.1)
+        raise ValueError("SSH pairing failed. Check that the companion is running at this address and that its host key matches.")
+    except BaseException:
+        discard_tunnel(proc, sock)
+        raise
 
 
 def ensure_tunnel():
@@ -89,40 +122,29 @@ def ensure_tunnel():
         if not profile:
             raise ValueError("Pair a device host first.")
         public_key()
-        known = PRIVATE / "known_hosts"
-        known.write_text("device-canvas " + profile["host_key"] + "\n")
-        # Keep the forward on a private Unix socket even on a shared Agent Zero host.
-        _sock = PRIVATE / ("tunnel-" + str(os.getpid()) + ".sock")
-        _sock.unlink(missing_ok=True)
-        cmd = ["ssh","-F","/dev/null","-N","-T","-oBatchMode=yes","-oIdentitiesOnly=yes",
-               "-oStrictHostKeyChecking=yes","-oHostKeyAlias=device-canvas","-oGlobalKnownHostsFile=/dev/null",
-               "-oUserKnownHostsFile=" + str(known),"-oExitOnForwardFailure=yes","-oConnectTimeout=6",
-               "-oServerAliveInterval=10","-oServerAliveCountMax=2","-oStreamLocalBindMask=0177",
-               "-i",str(PRIVATE / "client"),"-p",str(profile["port"]),"-L",str(_sock)+":device-canvas:80",
-               "devices@" + profile["host"]]
-        _tunnel = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(90):
-            if _tunnel.poll() is not None:
-                break
-            if _sock.exists():
-                return _sock
-            time.sleep(0.1)
         stop_tunnel()
-        raise ValueError("SSH pairing failed. Check the host address, port and both public keys.")
+        _tunnel, _sock = start_tunnel(profile)
+        return _sock
+
+
+def discard_tunnel(proc, sock):
+    if proc and proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+    if sock:
+        sock.unlink(missing_ok=True)
+        (sock.parent / "known").unlink(missing_ok=True)
+        sock.parent.rmdir()
 
 
 def stop_tunnel():
-    global _tunnel
-    if _tunnel and _tunnel.poll() is None:
-        _tunnel.terminate()
-        try:
-            _tunnel.wait(timeout=2)
-        except subprocess.TimeoutExpired:
-            _tunnel.kill()
-            _tunnel.wait()
-    _tunnel = None
-    if _sock:
-        _sock.unlink(missing_ok=True)
+    global _tunnel, _sock
+    discard_tunnel(_tunnel, _sock)
+    _tunnel = _sock = None
 
 
 def cleanup():

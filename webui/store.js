@@ -6,6 +6,8 @@ import {Screen} from "/plugins/device_canvas/webui/video.js";
 
 import {FloatingPreview,previewPreference,rememberPreview} from "/plugins/device_canvas/webui/floating.js";
 
+import {startPairing, stopWaiting} from "/plugins/device_canvas/webui/pairing.js";
+
 const mini=new FloatingPreview();
 let panelRevision=0;
 const ws=createNamespacedClient("/ws");
@@ -151,16 +153,23 @@ async function sync() {
 const model={
   visible:false,panelVisible:false,floating:false,current:null,catalogMode:false,phoneMode:false,menu:"",detail:{},captureBusy:false,frameAspect:.465,allowed:false,inputReady:false,live:false,devices:[],warnings:[],hostAgent:false,
   busy:false,error:"",selected:"",setup:false,host:"host.docker.internal",port:5094,hostKey:"",clientKey:"",
+  pairPhase:"",pairIssue:"",setupCommand:"",showCommand:false,connector:"",manualPair:false,listenAddress:"127.0.0.1",enableHostAgent:false,savedHost:"",pairNotice:"",
   app:"",url:"",launching:false,orientation:"portrait",chatId:"",
   async show() {
     if(this.visible) return;
     this.visible=true; this.chatId=chat(); this.error="";
     clearInterval(interval);interval=setInterval(sync,1100);
     await this.loadSetup(); await sync();
-    if(!this.setup && chat()) await this.refresh();
+    if(!this.setup && chat()){
+      await this.refresh();
+      if(this.visible && !this.current && !this.devices.length && /SSH pairing failed|paired device host is unavailable/i.test(this.error)){
+        this.openSetup();
+        this.pairIssue="The saved companion is offline. Start it from this page to reconnect.";
+      }
+    }
   },
   hide() {
-    this.restoreStage();this.visible=false;clearInterval(interval);cancelView();
+    stopWaiting(this);this.restoreStage();this.visible=false;clearInterval(interval);cancelView();
   },
   watchPanel(canvas,selectedChat) {
     const anyVisible=canvas.isDetached || (canvas.isOpen && (canvas.isOverlayMode || canvas.width>0));
@@ -194,7 +203,7 @@ const model={
     if(!this.current || !this.chatId || this.chatId!==chat())return false;
     const stage=document.querySelector('[data-surface-id="devices"] .dc-stage');
     if(!mini.mount(stage,this.chatId,this.displayAspect()))return false;
-    this.floating=true;this.menu="";this.setup=false;this.launching=false;
+    stopWaiting(this);this.floating=true;this.menu="";this.setup=false;this.launching=false;
     phone?.suspend();
     rememberPreview(this.chatId,{mode:"mini",handle:this.current.handle});
     return true;
@@ -225,17 +234,39 @@ const model={
   miniKey(event,resize){mini.key(event,resize);},
   async loadSetup() {
     try{
-      const r=await api("setup");this.clientKey=r.client_key;
+      const r=await api("setup");this.clientKey=r.client_key;this.savedHost=r.profile.host||"";this.connector=r.connector||"";
       if(r.profile.host) {this.host=r.profile.host;this.port=r.profile.port;this.hostKey=r.profile.host_key;}
-      else this.setup=true;
-    }catch(e){this.error=e.message;}
+      else {this.setup=true;if(this.visible)void startPairing(this,"detect");}
+    }catch(e){this.pairIssue=e.message;this.setup=true;}
   },
-  async pair(){
-    this.busy=true; this.error="";
-    try{await api("connect",{host:this.host,port:Number(this.port),host_key:this.hostKey});this.setup=false;}
-    catch(e){this.error=e.message;}
+  openSetup(){
+    this.manualPair=false;this.pairIssue="";this.error="";this.pairNotice="";this.setup=true;
+  },
+  leaveSetup(){
+    stopWaiting(this);this.setup=false;this.pairIssue="";this.manualPair=false;
+  },
+  changePairMode(){
+    stopWaiting(this);this.pairIssue="";this.manualPair=!this.manualPair;
+  },
+  startPairing(mode){return startPairing(this,mode);},
+  cancelPairing(){stopWaiting(this);this.pairIssue="";},
+  async reconnect(){
+    try{
+      const {profile}=await api("setup");
+      if(profile.host)await this.pair(profile);
+    }catch(e){this.pairIssue=e.message;}
+  },
+  async pair(profile){
+    if(this.busy)return;
+    const target=profile || {host:this.host.trim(),port:Number(this.port),host_key:this.hostKey.trim()};
+    this.busy=true;this.pairIssue="";this.error="";
+    try{
+      await api("connect",target);
+      this.savedHost=this.host=target.host;this.port=target.port;this.hostKey=target.host_key;
+      this.leaveSetup();this.pairNotice="Connected to "+target.host;
+    }catch(e){this.pairIssue=e.message;}
     finally{this.busy=false;}
-    if(!this.setup) await this.refresh();
+    if(!this.setup && chat())await this.refresh();
   },
   async refresh(){
     this.busy=true;this.error="";

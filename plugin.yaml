@@ -1,4 +1,4 @@
 name: device_canvas
 title: Device Canvas
 description: Run iOS, Android and Expo apps in the Agent Zero v3 sidebar and use App Store Connect for TestFlight, store listings and releases.
-version: 0.3.0
+version: 0.4.0

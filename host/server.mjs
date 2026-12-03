@@ -1,6 +1,7 @@
 // A single-client SSH service for the device hub. All application traffic goes
 // through an owner-only Unix socket. No SSH session or shell is implemented.
 import ssh2 from 'ssh2';
+import { createHmac } from 'node:crypto';
 import {deviceSettings} from './settings.mjs';
 import http from 'node:http';
 import net from 'node:net';
@@ -18,14 +19,24 @@ process.umask(0o077);
 const { values } = parseArgs({ options: {
   'client-key': { type: 'string' }, bind: { type: 'string', default: '127.0.0.1' },
   port: { type: 'string', default: '5094' }, state: { type: 'string' },
-  'allow-agent': { type: 'boolean', default: false },
+  'allow-agent': { type: 'boolean', default: false }, 'pairing-file': { type: 'string' },
 }});
+let pairingTicket;
+if (values['pairing-file']) {
+  const config = JSON.parse(await readFile(values['pairing-file'], 'utf8'));
+  if (!/^[a-f0-9]{64}$/.test(config.ticket)) throw new Error('Start setup again from Device Canvas.');
+  pairingTicket = config.ticket;
+  values['client-key'] = config.clientKey;
+  values.bind = config.bind;
+  values.port = config.port;
+  values['allow-agent'] = config.allowAgent === true;
+}
 const clientKey = ssh2.utils.parseKey(values['client-key'] || '');
 if (clientKey instanceof Error || Array.isArray(clientKey) || clientKey.type !== 'ssh-ed25519') {
   throw new Error('Pass the SSH public key from Devices with --client-key.');
 }
 const root = dirname(fileURLToPath(import.meta.url));
-const state = resolve(values.state || join(homedir(), '.local/state/a0-device-canvas'));
+const state = resolve(values.state || join(process.env.XDG_STATE_HOME || join(homedir(), '.local/state'), 'a0-device-canvas'));
 await mkdir(state, { recursive: true, mode: 0o700 });
 const hostKeyPath = join(state, 'host_ed25519');
 if (!existsSync(hostKeyPath)) execFileSync('ssh-keygen', ['-q','-t','ed25519','-N','','-f',hostKeyPath]);
@@ -235,7 +246,10 @@ api.on('upgrade',async(req,client,head)=>{
   } catch { client.destroy(); }
 });
 await new Promise((ok,bad)=>api.once('error',bad).listen(apiSocket,ok));
-const endpoint=new ssh2.Server({hostKeys:[identity]},connection=>{
+// The setup command proves which public key to pin. SSH still authenticates both peers.
+const ident = pairingTicket ? 'DeviceCanvas_1 ' + hostPublic.split(' ')[1] + '.' +
+  createHmac('sha256', Buffer.from(pairingTicket, 'hex')).update(hostPublic).digest('hex') : undefined;
+const endpoint=new ssh2.Server({hostKeys:[identity],ident},connection=>{
   connection.on('error',()=>{});
   connection.on('authentication',ctx=>{
     if(ctx.method==='publickey' && ctx.username==='devices' && ctx.key.data.equals(clientKey.getPublicSSH()) &&
@@ -251,5 +265,8 @@ const endpoint=new ssh2.Server({hostKeys:[identity]},connection=>{
     });
   });
 });
-endpoint.once('error',err=>{ console.error('Device SSH listener failed: '+err.code); void stop(1); });
+endpoint.once('error',err=>{
+  console.error(err.code === 'EADDRINUSE' ? 'This port is already in use. Close the previous companion window, or choose another port in Device Canvas connection options.' : 'Device SSH listener failed: '+err.code);
+  void stop(1);
+});
 endpoint.listen(Number(values.port),values.bind,()=>console.log('Device host ready on '+values.bind+':'+values.port+'\nHost public key: '+hostPublic));
