@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "webui/main.html"
+        ],
+        "createdAt": "2026-12-03T20:00:08.167Z",
+        "reason": "Agent verified the scanner cannot resolve the Agent Zero plugin stylesheet URL. On the live 338px and 608px panels the heading, subheading and body compute to 23.2px, 16.48px and 13.76px; the largest adjacent step is 1.41x."
+      }
+    ]
+  }
+}
