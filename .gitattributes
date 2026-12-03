@@ -1,4 +1,5 @@
 /.gitignore export-ignore
 /.gitattributes export-ignore
+/.impeccable export-ignore
 /dev export-ignore
 /webui/vendor/phone.js linguist-generated -whitespace
