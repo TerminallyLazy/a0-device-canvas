@@ -1,0 +1,59 @@
+<html><head>
+  <title>App Store Connect</title>
+  <script type="module" src="/plugins/device_canvas/webui/apple-connect.js"></script>
+  <link rel="stylesheet" href="/plugins/device_canvas/webui/apple-connect.css">
+</head><body>
+  <section class="dc-apple" x-data="$store.deviceCanvasApple.form()" :aria-busy="busy">
+    <label class="dc-apple-field">Use this connection for
+      <select x-model="project" @change="load()" :disabled="busy || !ready">
+        <option value="">All chats on this Agent Zero</option>
+        <template x-for="p in choices" :key="p.name"><option :value="p.name" x-text="p.title"></option></template>
+      </select>
+    </label>
+    <p class="dc-apple-status" role="status" x-show="!ready && busy">Loading connection…</p>
+    <template x-if="ready && !editing">
+      <div class="dc-apple-saved">
+        <div class="dc-apple-result">
+          <x-icon :name="verified ? 'check_circle' : 'key'"></x-icon>
+          <div><strong x-text="verified ? 'Connection verified' : 'Team key saved'"></strong>
+            <p x-text="inherited ? 'This project uses the key saved for all chats.' : (verified ? 'Apple accepted a read-only request for the app list.' : 'Test the key to check access to your apps.')"></p>
+          </div>
+        </div>
+        <div class="dc-apple-actions">
+          <button type="button" class="dc-apple-primary" @click="submit()" :disabled="busy" x-text="busy ? 'Testing…' : 'Test connection'"></button>
+          <button type="button" @click="editing=true; error=''" :disabled="busy" x-text="inherited ? 'Use a project key' : 'Change key'"></button>
+        </div>
+      </div>
+    </template>
+    <form x-show="ready && editing" @submit.prevent="submit()">
+      <div class="dc-apple-guide">
+        <div><strong>Get your team key</strong>
+          <a href="https://appstoreconnect.apple.com/access/integrations/api" target="_blank" rel="noopener noreferrer">Open Team Keys ↗</a>
+        </div>
+        <p>In Apple’s Team Keys tab, copy the Issuer ID and download your private key. Apple offers the download once.</p>
+        <details><summary>I don’t have a key yet</summary>
+          <p>An Account Holder or Admin can choose <b>Generate API Key</b> or <b>+</b>, give the key a name, and select the role your work needs. If API access hasn’t been enabled, the Account Holder can request it first.</p>
+          <a href="https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/" target="_blank" rel="noopener noreferrer">Apple’s setup guide ↗</a>
+        </details>
+      </div>
+      <label class="dc-apple-field">Issuer ID
+        <input x-model="issuer" required maxlength="50" placeholder="Paste the Issuer ID from Apple" autocomplete="off" spellcheck="false" :disabled="busy">
+      </label>
+      <label class="dc-apple-field">Private key file
+        <input x-ref="keyFile" type="file" accept=".p8" required @change="selectFile($el.files[0])" :disabled="busy">
+      </label>
+      <label class="dc-apple-field" x-show="filename">Key ID
+        <input x-model="keyId" :required="!!filename" maxlength="10" pattern="[A-Za-z0-9]{10}" placeholder="10 characters" autocomplete="off" spellcheck="false" :disabled="busy">
+        <small x-text="/^AuthKey_[A-Z0-9]{10}/i.test(filename) ? 'Filled from the filename. Check it against Apple’s Key ID.' : 'Copy the Key ID from the row for this key in Apple’s Team Keys tab.'"></small>
+      </label>
+      <p class="dc-apple-note">Device Canvas checks access with Apple, then saves the key in Agent Zero Secrets.</p>
+      <p role="alert" x-show="!secure">Open Agent Zero on localhost or HTTPS to send a private key.</p>
+      <div class="dc-apple-actions">
+        <button class="dc-apple-primary" type="submit" :disabled="busy || !secure" x-text="busy ? 'Verifying with Apple…' : (configured && !inherited ? 'Verify and replace key' : 'Verify and save')"></button>
+        <button type="button" x-show="configured" :disabled="busy" @click="clearFile(); editing=false; error=''">Cancel</button>
+      </div>
+    </form>
+    <p class="dc-apple-error" x-show="error" role="alert" x-text="error"></p>
+    <button type="button" x-show="!ready && !busy" @click="load()">Retry</button>
+  </section>
+</body></html>

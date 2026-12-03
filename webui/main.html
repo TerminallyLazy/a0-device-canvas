@@ -1,4 +1,5 @@
 <html><head><title>Devices</title><script type="module" src="/plugins/device_canvas/webui/store.js"></script>
+<script type="module" src="/plugins/device_canvas/webui/apple-connect.js"></script>
 <link rel="stylesheet" href="/plugins/device_canvas/webui/devices.css"></head>
 <body><section class="device-canvas" x-data="{get d(){return $store.deviceCanvas}}">
   <div class="dc-bar" x-show="d.current && !d.catalogMode">
@@ -25,7 +26,8 @@
     </template>
     <div class="dc-bar"><button @click="d.refresh()" :disabled="d.busy">Refresh devices</button>
       <button @click="d.stopRows(d.devices.filter(x=>x.booted))" :disabled="d.busy || !d.devices.some(x=>x.booted)">Stop all devices</button>
-      <span class="dc-grow"></span><button @click="d.setup=!d.setup" title="Device host" aria-label="Device host"><x-icon name="settings"></x-icon></button>
+      <span class="dc-grow"></span><button type="button" @click="$store.deviceCanvasApple.open()">App Store Connect</button>
+      <button @click="d.setup=!d.setup" title="Device host" aria-label="Device host"><x-icon name="settings"></x-icon></button>
     </div>
   </div>
   <form class="dc-setup" x-show="d.setup" @submit.prevent="d.pair()">

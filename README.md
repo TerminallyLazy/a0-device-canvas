@@ -33,6 +33,12 @@ Agents can launch apps, read accessibility snapshots, tap, swipe, type, navigate
 
 The host keeps its identity under `~/.local/state/a0-device-canvas`. The plugin stores its pairing under `/a0/usr/.device-canvas`.
 
+## App Store Connect
+
+Device Canvas includes 26 App Store Connect skills for TestFlight, releases, signing, listings, screenshots and business workflows. In **Devices → App Store Connect**, choose a project, paste Apple’s Issuer ID and select your team’s `.p8` file. **Verify and save** tests read access and stores the key in Agent Zero Secrets. The same setup is available in plugin settings.
+
+Ask an agent to find your app by bundle ID, list the groups for a TestFlight build, or prepare store screenshots on the simulator. [Workflows and account setup](APP-STORE-CONNECT.md) · [ASC skills license](LICENSE-ASC-skills)
+
 ## Building from source
 
 The plugin ships its viewer and icons prebuilt. To reproduce them from the source repository, use Node.js 22.12 or newer and a clean checkout of T3 Code at the revision below. Run these commands from the Device Canvas repository root.
