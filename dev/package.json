@@ -1,0 +1,10 @@
+{
+  "name": "device-canvas-viewer-build",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "lucide-static": "0.564.0",
+    "three": "0.180.0"
+  }
+}

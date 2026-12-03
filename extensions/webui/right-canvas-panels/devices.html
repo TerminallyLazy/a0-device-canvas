@@ -1,0 +1,7 @@
+<div class="right-canvas-surface-panel" data-surface-id="devices"
+  :class="{'is-active': $store.rightCanvas.isSurfaceVisible('devices'), 'is-mounted': $store.rightCanvas.isSurfaceRendered('devices')}"
+  :aria-hidden="(!$store.rightCanvas.isSurfaceVisible('devices')).toString()"
+  x-effect="$store.deviceCanvas?.watchPanel($store.rightCanvas, $store.chats?.selected)"
+  x-destroy="$store.deviceCanvas?.hide()">
+  <x-component path="/plugins/device_canvas/webui/main.html"></x-component>
+</div>

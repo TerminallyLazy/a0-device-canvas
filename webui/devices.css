@@ -1,0 +1,149 @@
+.right-canvas-surface-panel[data-surface-id="devices"] { width:100%; }
+/* The stock v3 panel and detached modal both mount the surface under a row flexbox. */
+.device-canvas {
+  display:flex;
+  flex:1 1 0%;
+  flex-direction:column;
+  align-items:stretch;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  box-sizing:border-box;
+  gap:.65rem;
+  padding:.8rem;
+  overflow:auto;
+  color:var(--color-text);
+  font:inherit;
+}
+.device-canvas *, .device-canvas *::before, .device-canvas *::after { box-sizing:border-box; }
+.device-canvas .dc-bar, .device-canvas .dc-actions {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.4rem;
+}
+.device-canvas .dc-grow { flex:1; }
+.device-canvas :where(button,select,input:not([type=checkbox])) {
+  font:inherit; color:inherit; border:1px solid var(--color-border); border-radius:6px;
+  background:var(--color-background); padding:.35rem .55rem;
+}
+.device-canvas button { cursor:pointer; }
+.device-canvas button:disabled { opacity:.4; cursor:default; }
+.device-canvas :focus-visible { outline:2px solid var(--color-accent,currentColor); outline-offset:2px; }
+.device-canvas .dc-bar strong,.dc-row-title strong { font-weight:550; }
+.dc-catalog,.dc-setup,.device-canvas > .dc-grant,.device-canvas > .dc-message {
+  width:100%; max-width:44rem; margin-inline:auto;
+}
+.dc-catalog { display:grid; gap:1.25rem; padding-block:.25rem; }
+.dc-group h3 { display:flex; align-items:center; gap:.5rem; margin:.3rem 0 .7rem; font-size:.92rem; font-weight:500; color:var(--color-text-secondary); }
+.dc-list { border:1px solid var(--color-border); border-radius:12px; overflow:hidden; }
+.dc-row { display:flex; align-items:center; gap:.65rem; padding:.7rem .85rem; min-height:3rem; }
+.dc-row+.dc-row { border-top:1px solid var(--color-border); }
+.dc-device-icon { flex:none; display:grid; place-items:center; width:32px; height:36px; border:1px solid var(--color-border); border-radius:7px; }
+.dc-row-title,.dc-setup,.dc-setup label { display:grid; gap:.2rem; min-width:0; }
+.dc-row-title { flex:1; }
+.dc-row-title strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dc-row-title small { color:var(--color-text-secondary); font-size:.78rem; }
+.dc-row button,.dc-bar button { display:inline-flex; align-items:center; justify-content:center; gap:.2rem; }
+.dc-setup { gap:.5rem; }
+.dc-setup p,.dc-message,.dc-grant { font-size:.85rem; margin-block:0; }
+.dc-message[role=alert] { color:var(--color-error,#be5858); }
+.dc-grant { display:flex; align-items:center; gap:.4rem; }
+.device-canvas x-icon { font-size:1.05rem; }
+
+.dc-stage {
+  --rail-gutter:clamp(54px,6.5%,66px);
+  width:100%; flex:1 1 0%; min-height:120px; position:relative; isolation:isolate;
+  overflow:hidden; display:grid; place-items:center;
+}
+.dc-viewport {
+  position:absolute; inset:12px var(--rail-gutter); container-type:size;
+  display:grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items:center;
+}
+.dc-viewport canvas { grid-area:1 / 1; display:block; touch-action:none; }
+.device-canvas .dc-screen {
+  max-width:none; max-height:none; height:auto; cursor:crosshair;
+  border-radius:8% / 3.8%; box-shadow:0 0 0 2px #1e232c,0 0 0 4px #626773,0 7px 18px #0004;
+}
+.dc-screen.dc-offscreen { visibility:hidden; pointer-events:none; }
+.device-canvas .dc-phone { position:absolute; inset:0; width:100%; height:100%; cursor:grab; }
+.device-canvas .dc-phone[hidden],.dc-mini .dc-phone { display:none !important; }
+.dc-phone > canvas { display:block; width:100%; height:100%; cursor:inherit; }
+.device-canvas .dc-phone:active { cursor:grabbing; }
+.dc-wait { position:absolute; pointer-events:none; color:white; background:#191b20d9; padding:.35rem .65rem; border-radius:6px; font-size:.85rem; }
+.device-canvas .dc-rail {
+  position:absolute; inset-inline-end:2px; top:50%; transform:translateY(-50%);
+  max-height:calc(100% - 8px); overflow-y:auto; scrollbar-width:none;
+  display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 3px;
+  width:36px; border:1px solid color-mix(in srgb,var(--color-text) 12%,transparent);
+  border-radius:20px; background:color-mix(in srgb,var(--color-background) 90%,transparent);
+  box-shadow:0 2px 8px #0002; backdrop-filter:blur(8px);
+}
+.device-canvas .dc-rail button {
+  appearance:none; flex:none; display:grid; place-items:center; padding:0; margin:0;
+  width:28px; height:28px; min-width:0; min-height:0; border:0; border-radius:50%;
+  box-shadow:none; background:transparent; color:var(--color-text-secondary,var(--color-text)); line-height:1;
+}
+.device-canvas .dc-rail button:is(:hover,:focus-visible,[aria-pressed=true]) {
+  color:var(--color-text); background:color-mix(in srgb,var(--color-text) 9%,transparent);
+}
+.dc-rail svg { display:block; width:16px; height:16px; stroke:currentColor; stroke-width:1.65; fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+.dc-rail i { flex:none; width:18px; height:1px; background:var(--color-border); margin:3px 0; }
+.dc-popup {
+  z-index:2; position:absolute; right:45px; top:50%; transform:translateY(-50%);
+  max-height:95%; overflow:auto; background:var(--color-background); color:var(--color-text);
+  padding:8px; border:1px solid var(--color-border); border-radius:10px; box-shadow:0 5px 22px #0004;
+}
+.dc-popup>div { display:grid; gap:4px; }
+.dc-popup strong,.dc-popup label { padding:5px; font-size:.84rem; }
+.dc-popup button { text-align:left; border:0; }
+.dc-popup button[aria-pressed=true] { background:var(--color-background-hover,#656b752d); }
+
+/* The mini-player reparents the same canvas above chat. Only its chrome handles window gestures. */
+.device-canvas.dc-mini {
+  position:fixed; z-index:1300; display:block; margin:0; padding:0;
+  min-width:0; min-height:0; max-width:none; max-height:none; overflow:visible;
+  border-radius:12px; background:var(--color-background,#171719);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--color-text) 23%,transparent),0 8px 30px #0005;
+}
+.dc-mini > .dc-stage {
+  width:100%; height:100%; min-height:0; min-width:0; overflow:visible;
+}
+.dc-mini .dc-viewport {
+  inset:28px 0 0; overflow:hidden; border-radius:0 0 12px 12px;
+}
+.dc-mini .dc-screen { border-radius:0; box-shadow:none; }
+.device-canvas .dc-mini-bar {
+  position:absolute; inset:0 0 auto; height:28px; border-radius:12px 12px 0 0;
+  display:flex; align-items:center; justify-content:space-between; padding:0 5px; gap:2px;
+  background:var(--color-panel,var(--color-background)); color:var(--color-text);
+}
+.device-canvas .dc-mini-actions {
+  display:flex; align-items:center; gap:1px;
+  opacity:0; pointer-events:none; transition:opacity .12s ease;
+}
+.dc-mini:is(:hover,:focus-within,.is-moving) .dc-mini-actions { opacity:1; pointer-events:auto; }
+.device-canvas .dc-mini-bar button,.device-canvas .dc-mini-resize {
+  appearance:none; border:0; background:transparent; color:inherit; box-shadow:none;
+  min-width:0; min-height:0; margin:0; padding:0; border-radius:5px;
+}
+.device-canvas .dc-mini-bar button { height:24px; display:grid; place-items:center; }
+.dc-mini-actions button { width:25px; }
+.dc-mini-actions button:hover,.dc-mini-actions button:focus-visible { background:color-mix(in srgb,var(--color-text) 12%,transparent); }
+.device-canvas .dc-mini-grip {
+  touch-action:none; flex:1; cursor:grab; justify-items:start; padding-inline:5px; color:var(--color-text-secondary);
+}
+.dc-mini.is-moving .dc-mini-grip { cursor:grabbing; }
+.dc-mini-bar svg,.dc-float-button svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+.device-canvas .dc-mini-resize { position:absolute; z-index:2; width:12px; height:12px; touch-action:none; }
+.dc-mini-resize[data-corner^=n] { top:-5px; }
+.dc-mini-resize[data-corner^=s] { bottom:-5px; }
+.dc-mini-resize[data-corner$=w] { left:-5px; }
+.dc-mini-resize[data-corner$=e] { right:-5px; }
+.dc-mini-resize:is([data-corner=nw],[data-corner=se]) { cursor:nwse-resize; }
+.dc-mini-resize:is([data-corner=ne],[data-corner=sw]) { cursor:nesw-resize; }
+.dc-mini-error { position:absolute; inset:auto 6px 6px; z-index:1; color:var(--color-text); background:var(--color-background); padding:4px 6px; border-radius:4px; font-size:.78rem; }
+@media (hover:none), (pointer:coarse) {
+  .device-canvas .dc-mini-actions { opacity:1; pointer-events:auto; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .device-canvas .dc-mini-actions { transition:none; }
+}

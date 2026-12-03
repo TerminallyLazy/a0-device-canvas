@@ -1,0 +1,98 @@
+<html><head><title>Devices</title><script type="module" src="/plugins/device_canvas/webui/store.js"></script>
+<link rel="stylesheet" href="/plugins/device_canvas/webui/devices.css"></head>
+<body><section class="device-canvas" x-data="{get d(){return $store.deviceCanvas}}">
+  <div class="dc-bar" x-show="d.current && !d.catalogMode">
+    <button class="dc-device-back" @click="d.listView()" title="Device list" aria-label="Device list"><x-icon name="arrow_back"></x-icon></button>
+    <strong x-text="d.current?.device.name"></strong><span class="dc-grow"></span>
+    <button class="dc-float-button" aria-label="Float device over chat" title="Float device over chat" @click="d.floatOverChat()"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#picture-in-picture-2"></use></svg></button>
+    <button @click="d.setup=!d.setup" aria-label="Device host" title="Device host"><x-icon name="settings"></x-icon></button>
+  </div>
+  <div class="dc-catalog" x-show="!d.current || d.catalogMode">
+    <template x-for="group in [{id:'ios',title:'iOS Simulators'},{id:'android',title:'Android Emulators'}]" :key="group.id">
+      <section class="dc-group" x-show="d.sorted(group.id).length">
+        <h3><x-icon name="smartphone"></x-icon><span x-text="group.title"></span></h3>
+        <div class="dc-list">
+          <template x-for="item in d.sorted(group.id)" :key="item.id">
+            <div class="dc-row">
+              <span class="dc-device-icon"><x-icon name="smartphone"></x-icon></span>
+              <span class="dc-row-title"><strong x-text="item.name"></strong><small x-text="d.host+' · '+item.version+' · '+(item.booted?'Running':'Stopped')"></small></span>
+              <button x-show="item.booted" :disabled="d.busy" @click="d.stopRows([item])" :aria-label="'Stop '+item.name" title="Stop device"><x-icon name="stop"></x-icon></button>
+              <button :disabled="d.busy" @click="d.openRow(item)" :aria-label="(item.booted?'Open ':'Start ')+item.name"><x-icon :name="item.booted?'north_east':'play_arrow'"></x-icon><span x-text="item.booted?'Open':'Start'"></span></button>
+            </div>
+          </template>
+        </div>
+      </section>
+    </template>
+    <div class="dc-bar"><button @click="d.refresh()" :disabled="d.busy">Refresh devices</button>
+      <button @click="d.stopRows(d.devices.filter(x=>x.booted))" :disabled="d.busy || !d.devices.some(x=>x.booted)">Stop all devices</button>
+      <span class="dc-grow"></span><button @click="d.setup=!d.setup" title="Device host" aria-label="Device host"><x-icon name="settings"></x-icon></button>
+    </div>
+  </div>
+  <form class="dc-setup" x-show="d.setup" @submit.prevent="d.pair()">
+    <strong>Pair a device host</strong>
+    <p>On the Mac or Linux device host, start the companion from the plugin’s host folder with this client public key.</p>
+    <label>Client public key<input readonly :value="d.clientKey" @focus="$el.select()"></label>
+    <label>Host<input required x-model="d.host"></label>
+    <label>SSH port<input required type="number" min="1" max="65535" x-model="d.port"></label>
+    <label>Host public key<input required x-model="d.hostKey" placeholder="ssh-ed25519 …"></label>
+    <button :disabled="d.busy">Connect</button>
+  </form>
+  <p class="dc-message" role="alert" x-show="d.error" x-text="d.error"></p>
+  <p class="dc-message" x-show="d.busy">Connecting to device host…</p>
+  <p class="dc-message" x-show="!d.busy && !d.current && !d.setup && !d.error && !d.devices.length" x-text="d.chatId ? 'No devices discovered on this host.' : 'Select a chat to open a device.'"></p>
+  <p class="dc-message" x-show="d.current?.device.streamNotice" x-text="d.current?.device.streamNotice"></p>
+  <details class="dc-message" x-show="d.warnings.length"><summary>Host diagnostics</summary><template x-for="w in d.warnings"><p x-text="w"></p></template></details>
+  <div class="dc-stage" x-data="{get d(){return $store.deviceCanvas}}" x-show="d.current && !d.catalogMode" @keydown.escape="d.menu=''">
+    <header class="dc-mini-bar" x-show="d.floating">
+      <button type="button" class="dc-mini-grip" aria-label="Move floating preview" title="Drag to move, or use the arrow keys"
+        @pointerdown="d.miniStart($event)" @pointermove="d.miniMove($event)" @pointerup="d.miniFinish($event)" @pointercancel="d.miniFinish($event)" @lostpointercapture="d.miniFinish($event)" @keydown="d.miniKey($event,false)"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#grip-horizontal"></use></svg></button>
+      <div class="dc-mini-actions" role="group" aria-label="Floating preview controls">
+        <button type="button" aria-label="Open in sidebar" title="Open in sidebar" @click="d.openMiniInPanel()"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#panel-right-open"></use></svg></button>
+        <button type="button" aria-label="Expand device preview" title="Expand device preview" @click="d.openMiniInPanel(true)"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#maximize"></use></svg></button>
+        <button type="button" aria-label="Close floating preview" title="Close floating preview" @click="d.dismissMini(true)"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#x"></use></svg></button>
+      </div>
+    </header>
+    <template x-for="corner in ['nw','ne','sw','se']" :key="corner">
+      <button type="button" x-show="d.floating" class="dc-mini-resize" :data-corner="corner" :tabindex="corner==='se'?0:-1"
+        :aria-label="'Resize floating preview '+corner" title="Resize floating preview"
+        @pointerdown="d.miniStart($event,corner)" @pointermove="d.miniMove($event)" @pointerup="d.miniFinish($event)" @pointercancel="d.miniFinish($event)" @lostpointercapture="d.miniFinish($event)" @keydown="d.miniKey($event,true)"></button>
+    </template>
+    <span class="dc-mini-error" x-show="d.floating && d.error" role="status" x-text="d.error"></span>
+    <div class="dc-viewport">
+    <canvas class="dc-screen" :class="{'dc-offscreen':d.phoneMode && !d.floating}" :style="d.flatStyle()" data-device-frame tabindex="0" aria-label="Live device screen" width="390" height="844"
+      @pointerdown.prevent="d.touch($event,'begin')" @pointermove="d.touch($event,'move')" @pointerup="d.touch($event,'end')" @pointercancel="d.touch($event,'end')" @lostpointercapture="d.touch($event,'end')"
+      @keydown="d.key($event,'down')" @keyup="d.key($event,'up')"></canvas>
+    <div class="dc-phone" :hidden="!d.phoneMode || d.floating || !d.live" data-device-phone role="group" aria-label="Interactive 3D device. Drag the screen to interact. Alt-drag, drag outside the screen, or use the trackpad to rotate." @keydown="d.key($event,'down')" @keyup="d.key($event,'up')"></div>
+    </div>
+    <span class="dc-wait" x-show="!d.live && !d.error">Waiting for the first frame…</span>
+    <aside class="dc-rail" x-show="!d.floating" aria-label="Device controls"><button aria-label="Home" title="Home" @click="d.send({kind:'button',button:'home'})" :disabled="!d.inputReady"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#house"></use></svg></button>
+<button aria-label="Back" title="Back" @click="d.send({kind:'button',button:'back'})" x-show="d.current?.device.platform==='android'" :disabled="!d.inputReady"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#chevron-left"></use></svg></button>
+<button aria-label="Recents" title="Recents" @click="d.send({kind:'button',button:'recents'})" x-show="d.current?.device.platform==='android'" :disabled="!d.inputReady"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#square"></use></svg></button>
+<button aria-label="Rotate device" title="Rotate device" @click="d.rotate()" :disabled="!d.inputReady"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#rotate-ccw"></use></svg></button>
+<i></i>
+<button aria-label="Toggle device appearance" title="Toggle device appearance" @click="d.setting('appearance',d.detail.appearance==='dark'?'light':'dark')" :disabled="!d.detail.appearance"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#moon"></use></svg></button>
+<button aria-label="Device text size" title="Device text size" @click="d.toggleMenu('size')" :disabled="!d.detail.textSize"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#type"></use></svg></button>
+<button aria-label="Device tools" title="Device tools" @click="d.toggleMenu('tools')" :aria-pressed="d.menu==='tools'"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#sliders-horizontal"></use></svg></button>
+<button aria-label="Save screenshot" title="Save screenshot" @click="d.saveImage()" :disabled="!d.live || d.captureBusy"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#camera"></use></svg></button>
+<button aria-label="More device actions" title="More device actions" @click="d.toggleMenu('more')"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#ellipsis"></use></svg></button>
+<i></i>
+<button aria-label="3D view" title="3D view" @click="d.changeView(true)" :disabled="!d.live" :aria-pressed="d.phoneMode"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#box"></use></svg></button>
+<button aria-label="Flat view" title="Flat view" @click="d.changeView(false)" :disabled="!d.live" :aria-pressed="!d.phoneMode"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#smartphone"></use></svg></button>
+<button aria-label="Restore 3D view" title="Restore 3D view" @click="d.resetPose()" x-show="d.phoneMode"><svg aria-hidden="true"><use href="/plugins/device_canvas/webui/vendor/rail.svg#maximize"></use></svg></button></aside>
+    <div class="dc-popup" x-show="d.menu" @click.outside="if(!$event.target.closest('.dc-rail')) d.menu=''">
+      <template x-if="d.menu==='size'"><div><strong>Device text size</strong><template x-for="size in ['small','default','large','extra-large']"><button :aria-pressed="d.detail.textSize===size" @click="d.setting('textSize',size);d.menu=''" x-text="size"></button></template></div></template>
+      <template x-if="d.menu==='tools'"><div><strong>Device tools</strong>
+        <button x-show="d.current?.device.platform==='ios'" @click="d.setting('contrast',!d.detail.contrast)" :aria-pressed="d.detail.contrast">Increase contrast</button>
+        <button x-show="d.current?.device.platform==='android'" @click="d.setting('motion',!d.detail.motion)" :aria-pressed="d.detail.motion">Reduce motion</button>
+        <button :disabled="!d.hostAgent" @click="d.launching=!d.launching;d.menu=''">Open app or Expo URL</button>
+        <label><input type="checkbox" :checked="d.allowed" :disabled="!d.hostAgent" @change="d.grant($event.target.checked)"> Agent and subagent control</label></div></template>
+      <template x-if="d.menu==='more'"><div><button @click="d.floatOverChat()">Float device over chat</button><button @click="d.float()">Expand / dock device</button><button @click="d.close()">Close device panel</button><button @click="d.close(true)">Power off device</button></div></template>
+    </div>
+  </div>
+  <form class="dc-setup" x-show="d.current && d.launching" @submit.prevent="d.launch()">
+    <label>Bundle or package ID<input x-model="d.app" required></label>
+    <label>Development URL (optional)<input x-model="d.url" placeholder="exp://…"></label>
+    <button>Launch app</button>
+  </form>
+  <label class="dc-grant" x-show="(!d.current || d.catalogMode) && d.hostAgent"><input type="checkbox" :checked="d.allowed" @change="d.grant($event.target.checked)"> Allow this chat and its subagents to use devices</label>
+</section></body></html>
